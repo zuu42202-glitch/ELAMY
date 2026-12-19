@@ -6,9 +6,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: |
-          unzip -o *.zip -d project
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -18,10 +15,53 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.5'
-      - name: Build APK with Gradle
+      - name: Create Elamy App
         run: |
-          cd project/ELAMY_Android_Project
-          gradle assembleRelease --stacktrace
+          mkdir -p app/src/main/java/com/elamy/app
+          mkdir -p app/src/main/assets
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "Elamy"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          buildscript { dependencies { classpath 'com.android.tools.build:gradle:8.1.4'; classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20' } }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          apply plugin: 'com.android.application'
+          apply plugin: 'kotlin-android'
+          android { namespace 'com.elamy.app'; compileSdk 34; defaultConfig { applicationId "com.elamy.app"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; buildTypes { release { minifyEnabled false } }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = '17' } }
+          dependencies { implementation 'androidx.core:core-ktx:1.12.0'; implementation 'androidx.appcompat:appcompat:1.6.1' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="اعلامي" android:theme="@android:style/Theme.Material.Light.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+          EOF
+          cat > app/src/main/java/com/elamy/app/MainActivity.kt <<'EOF'
+          package com.elamy.app
+          import android.os.Bundle
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val w = WebView(this)
+              w.settings.javaScriptEnabled = true
+              w.settings.domStorageEnabled = true
+              w.webViewClient = WebViewClient()
+              w.loadUrl("file:///android_asset/index.html")
+              setContentView(w)
+            }
+          }
+          EOF
+          cat > app/src/main/assets/index.html <<'HTMLEOF'
+          <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اعلامي</title><style>body{margin:0;font-family:sans-serif;background:#0e1621;color:#fff}header{background:#17212b;padding:14px;font-size:22px;font-weight:bold}header span{color:#2aabee}.ch{display:flex;gap:12px;padding:12px;border-bottom:1px solid #222;background:#17212b;cursor:pointer}.ch b{font-size:16px}.ch p{margin:4px 0 0;color:#aaa;font-size:13px}.av{width:48px;height:48px;border-radius:50%;background:#2aabee;display:flex;align-items:center;justify-content:center;font-size:22px}.msg{margin:10px;background:#182533;padding:12px;border-radius:12px}.msg b{color:#2aabee}.msg small{color:#888;display:block;margin-top:6px}#chat{display:none;padding:10px}#list{padding:0}input{flex:1;padding:12px;border-radius:20px;border:0;outline:0}button{background:#2aabee;color:#fff;border:0;padding:12px 18px;border-radius:20px}.bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:#17212b}#back{cursor:pointer;color:#2aabee}</style></head><body><header><span>اعلامي</span> | اخبار العراق لحظة بلحظة</header><div id="list"><div class="ch" onclick="openC('اخبار العراق العاجلة')"><div class="av">🇮🇶</div><div><b>اخبار العراق العاجلة</b><p>اخر خبر: افتتاح مشاريع جديدة في بغداد...</p></div></div><div class="ch" onclick="openC('بغداد اليوم')"><div class="av">🏛️</div><div><b>بغداد اليوم</b><p>حركة المرور في المنصور...</p></div></div><div class="ch" onclick="openC('الرياضة العراقية')"><div class="av">⚽</div><div><b>الرياضة العراقية</b><p>المنتخب يستعد للمباراة القادمة...</p></div></div><div class="ch" onclick="openC('الطقس والخدمات')"><div class="av">🌤️</div><div><b>الطقس والخدمات</b><p>طقس الغد: مشمس في اغلب المحافظات...</p></div></div></div><div id="chat"><div id="back" onclick="goBack()">← رجوع للقنوات</div><h2 id="ctitle"></h2><div id="msgs"></div><div style="height:70px"></div><div class="bar"><input id="inp" placeholder="اكتب خبر او رسالة..."><button onclick="send()">ارسال</button></div></div><script>let cur='';let data=JSON.parse(localStorage.getItem('elamy')||'{}');function openC(n){cur=n;document.getElementById('list').style.display='none';document.getElementById('chat').style.display='block';document.getElementById('ctitle').innerText=n;render()}function goBack(){document.getElementById('list').style.display='block';document.getElementById('chat').style.display='none'}function render(){let m=data[cur]||[{t:'اهلا بيك بتطبيق اعلامي 🇮🇶',time:'الان'},{t:'هنا تنزل اخبار العراق لحظة بلحظة، اكتب خبرك بالاسفل وارسله',time:'الان'}];document.getElementById('msgs').innerHTML=m.map(x=>'<div class="msg">'+x.t+'<small>'+x.time+'</small></div>').join('')}function send(){let v=document.getElementById('inp').value;if(!v)return;if(!data[cur])data[cur]=[];data[cur].push({t:v,time:new Date().toLocaleTimeString('ar-IQ')});localStorage.setItem('elamy',JSON.stringify(data));document.getElementById('inp').value='';render()}</script></body></html>
+          HTMLEOF
+          ls -R
+      - name: Build APK
+        run: gradle assembleRelease --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: app-release
