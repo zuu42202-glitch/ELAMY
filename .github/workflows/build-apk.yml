@@ -9,21 +9,21 @@ jobs:
       - name: Unzip project
         run: |
           unzip -o *.zip -d project
-          ls -R project | head -n 200
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
       - name: Build APK with Gradle
         run: |
-          cd project
-          GRADLEW=$(find . -name gradlew | head -n 1)
-          echo "Found: $GRADLEW"
-          DIR=$(dirname "$GRADLEW")
-          cd "$DIR"
-          chmod +x gradlew
-          ./gradlew assembleRelease
+          cd project/ELAMY_Android_Project
+          gradle assembleRelease --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: app-release
