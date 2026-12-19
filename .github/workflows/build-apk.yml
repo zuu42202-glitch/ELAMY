@@ -4,6 +4,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -22,17 +24,15 @@ jobs:
           mkdir -p app/src/main/assets
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = "Elamy"
           include ':app'
           EOF
           cat > build.gradle <<'EOF'
-          buildscript { repositories { google(); mavenCentral(); gradlePluginPortal() } dependencies { classpath 'com.android.tools.build:gradle:8.1.4'; classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20' } }
-          allprojects { repositories { google(); mavenCentral() } }
+          // top-level
           EOF
           cat > app/build.gradle <<'EOF'
-          apply plugin: 'com.android.application'
-          apply plugin: 'kotlin-android'
+          plugins { id 'com.android.application' version '8.1.4'; id 'org.jetbrains.kotlin.android' version '1.9.20' }
           android { namespace 'com.elamy.app'; compileSdk 34; defaultConfig { applicationId "com.elamy.app"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }; buildTypes { release { minifyEnabled false } }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }; kotlinOptions { jvmTarget = '17' } }
           dependencies { implementation 'androidx.core:core-ktx:1.12.0'; implementation 'androidx.appcompat:appcompat:1.6.1' }
           EOF
@@ -63,9 +63,10 @@ jobs:
       - name: Build APK
         run: |
           gradle assembleRelease --stacktrace
-          echo "=== APK FILES ==="
-          find app/build -name "*.apk" -ls
-      - uses: actions/upload-artifact@v4
+          ls -lh app/build/outputs/apk/release/
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: app-release
-          path: app/build/outputs/apk/release/app-release.apk
+          tag_name: v1.${{ github.run_number }}
+          name: اعلامي v1.${{ github.run_number }}
+          files: app/build/outputs/apk/release/app-release.apk
