@@ -20,7 +20,13 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
 
-      - name: Build APK
+            - name: Build APK
         run: |
           cd project
-          PUB=$(find . -name "pubspec.yaml" | head -n
+          ls -la
+          DIR=$(find . -name pubspec.yaml | head -n 1 | xargs dirname)
+          echo "DIR=$DIR"
+          cd $DIR
+          flutter pub get
+          flutter build apk --release
+    
